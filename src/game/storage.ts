@@ -11,6 +11,7 @@ export function createDefaultSave(): SaveData {
     level: 1,
     soundEnabled: true,
     hapticsEnabled: true,
+    language: 'auto',
     selectedThemeId: THEMES[0].id,
     selectedBallId: BALL_SKINS[0].id,
     unlockedThemes: [THEMES[0].id, 'neon-cyber'],
@@ -31,6 +32,7 @@ export function loadSave(): SaveData {
         level: typeof parsed.level === 'number' && parsed.level >= 1 ? Math.floor(parsed.level) : 1,
         soundEnabled: typeof parsed.soundEnabled === 'boolean' ? parsed.soundEnabled : true,
         hapticsEnabled: typeof parsed.hapticsEnabled === 'boolean' ? parsed.hapticsEnabled : true,
+        language: typeof parsed.language === 'string' ? parsed.language : 'auto',
         selectedThemeId:
           typeof parsed.selectedThemeId === 'string' ? parsed.selectedThemeId : fallback.selectedThemeId,
         selectedBallId:
@@ -55,6 +57,7 @@ export function loadSave(): SaveData {
         level: typeof parsed.level === 'number' && parsed.level >= 1 ? Math.floor(parsed.level) : 1,
         soundEnabled: typeof parsed.soundEnabled === 'boolean' ? parsed.soundEnabled : true,
         hapticsEnabled: typeof parsed.hapticsEnabled === 'boolean' ? parsed.hapticsEnabled : true,
+        language: typeof parsed.language === 'string' ? parsed.language : 'auto',
         selectedThemeId: 'ivory-cream',
         selectedBallId:
           typeof parsed.selectedBallId === 'string' ? parsed.selectedBallId : fallback.selectedBallId,

@@ -42,6 +42,7 @@ export interface SaveData {
   level: number;
   soundEnabled: boolean;
   hapticsEnabled: boolean;
+  language: string;
   selectedThemeId: string;
   selectedBallId: string;
   unlockedThemes: string[];

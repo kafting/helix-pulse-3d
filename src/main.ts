@@ -4,6 +4,14 @@ import { SoundEngine } from './game/audio';
 import { HapticsEngine } from './game/haptics';
 import { HelixGame } from './game/HelixGame';
 import { clearSave, loadSave, persistSave } from './game/storage';
+import {
+  SUPPORTED_LANGUAGES,
+  getStrings,
+  isRtlLanguage,
+  resolveLanguage,
+  type LangCode,
+  type TranslationStrings,
+} from './game/i18n';
 import { BALL_SKINS, THEMES, getThemeById } from './game/themes';
 import type { GameState, SaveData } from './game/types';
 
@@ -53,10 +61,46 @@ const tabBalls = byId<HTMLButtonElement>('tab-balls');
 const modalSettings = byId<HTMLElement>('modal-settings');
 const toggleSound = byId<HTMLButtonElement>('toggle-sound');
 const toggleHaptics = byId<HTMLButtonElement>('toggle-haptics');
+const selectLanguage = byId<HTMLSelectElement>('select-language');
 
 let save: SaveData = loadSave();
+let currentLang: LangCode = resolveLanguage(save.language);
+let t: TranslationStrings = getStrings(currentLang);
 let shopTab: 'themes' | 'balls' = 'themes';
 let toastTimer: number | null = null;
+
+function populateLanguageSelect(): void {
+  selectLanguage.innerHTML = '';
+  const autoOpt = document.createElement('option');
+  autoOpt.value = 'auto';
+  autoOpt.textContent = t.autoLanguage;
+  selectLanguage.appendChild(autoOpt);
+  for (const lang of SUPPORTED_LANGUAGES) {
+    const opt = document.createElement('option');
+    opt.value = lang.code;
+    opt.textContent = lang.label;
+    selectLanguage.appendChild(opt);
+  }
+  selectLanguage.value = save.language || 'auto';
+}
+
+function applyTranslations(): void {
+  currentLang = resolveLanguage(save.language);
+  t = getStrings(currentLang);
+  document.documentElement.lang = currentLang;
+  document.documentElement.dir = isRtlLanguage(currentLang) ? 'rtl' : 'ltr';
+
+  const nodes = document.querySelectorAll<HTMLElement>('[data-i18n]');
+  for (const node of nodes) {
+    const key = node.getAttribute('data-i18n') as keyof TranslationStrings | null;
+    if (!key) continue;
+    const val = t[key];
+    if (typeof val === 'string') {
+      node.textContent = val;
+    }
+  }
+  populateLanguageSelect();
+}
 
 const sound = new SoundEngine();
 const haptics = new HapticsEngine();
@@ -146,10 +190,10 @@ function renderShop(): void {
       const info = document.createElement('div');
       const name = document.createElement('div');
       name.className = 'shop-name';
-      name.textContent = theme.name;
+      name.textContent = t.themeNames[theme.id] ?? theme.name;
       const meta = document.createElement('div');
       meta.className = 'shop-meta';
-      meta.textContent = selected ? 'Aktif' : unlocked ? 'Açıldı' : `${theme.price} ◆`;
+      meta.textContent = selected ? t.active : unlocked ? t.unlocked : `${theme.price} ◆`;
       info.append(name, meta);
       left.append(swatch, info);
 
@@ -157,10 +201,10 @@ function renderShop(): void {
       btn.type = 'button';
       if (selected) {
         btn.className = 'shop-btn active';
-        btn.textContent = 'SEÇİLİ';
+        btn.textContent = t.selected;
       } else if (unlocked) {
         btn.className = 'shop-btn equip';
-        btn.textContent = 'SEÇ';
+        btn.textContent = t.select;
       } else {
         btn.className = 'shop-btn';
         btn.textContent = `${theme.price} ◆`;
@@ -211,10 +255,10 @@ function renderShop(): void {
       const info = document.createElement('div');
       const name = document.createElement('div');
       name.className = 'shop-name';
-      name.textContent = skin.name;
+      name.textContent = t.ballNames[skin.id] ?? skin.name;
       const meta = document.createElement('div');
       meta.className = 'shop-meta';
-      meta.textContent = selected ? 'Aktif' : unlocked ? 'Açıldı' : `${skin.price} ◆`;
+      meta.textContent = selected ? t.active : unlocked ? t.unlocked : `${skin.price} ◆`;
       info.append(name, meta);
       left.append(swatch, info);
 
@@ -222,10 +266,10 @@ function renderShop(): void {
       btn.type = 'button';
       if (selected) {
         btn.className = 'shop-btn active';
-        btn.textContent = 'SEÇİLİ';
+        btn.textContent = t.selected;
       } else if (unlocked) {
         btn.className = 'shop-btn equip';
-        btn.textContent = 'SEÇ';
+        btn.textContent = t.select;
       } else {
         btn.className = 'shop-btn';
         btn.textContent = `${skin.price} ◆`;
@@ -279,9 +323,9 @@ const game = new HelixGame(stage, canvas, save, sound, haptics, {
   },
   onCombo: (combo, isSmash) => {
     if (isSmash) {
-      showToast('PARÇALAMA! 🔥');
+      showToast(t.smashToast);
     } else if (combo >= 2) {
-      showToast(`${combo}× KOMBO!`);
+      showToast(t.comboToast.replace('{n}', String(combo)));
     }
   },
   onGameOver: ({ score, bestScore, isNewRecord, progressPct, level }) => {
@@ -422,15 +466,24 @@ toggleHaptics.addEventListener('click', () => {
   refreshStatsUI();
 });
 
+selectLanguage.addEventListener('change', () => {
+  save.language = selectLanguage.value;
+  persistSave(save);
+  applyTranslations();
+  renderShop();
+  sound.playClick();
+});
+
 byId<HTMLButtonElement>('btn-reset-progress').addEventListener('click', () => {
   sound.playClick();
-  const confirmed = window.confirm('Tüm skorlar, elmaslar ve açılan temalar sıfırlansın mı?');
+  const confirmed = window.confirm(t.resetConfirm);
   if (!confirmed) return;
   save = clearSave();
   sound.setEnabled(save.soundEnabled);
   haptics.setEnabled(save.hapticsEnabled);
   game.syncSave(save);
   game.goToMenu();
+  applyTranslations();
   refreshStatsUI();
   renderShop();
 });
@@ -451,5 +504,6 @@ document.addEventListener('visibilitychange', () => {
 });
 
 // Initial sync
+applyTranslations();
 refreshStatsUI();
 updateOverlays('menu');

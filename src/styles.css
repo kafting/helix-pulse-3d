@@ -990,3 +990,23 @@ body.theme-light .privacy-box {
   background: rgba(244, 236, 224, 0.35);
   border-color: rgba(130, 102, 78, 0.14);
 }
+
+.lang-select {
+  max-width: 126px;
+  padding: 6px 8px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  background: rgba(255, 255, 255, 0.12);
+  color: var(--text);
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  outline: none;
+  cursor: pointer;
+}
+
+body.theme-light .lang-select {
+  background: #ffffff;
+  border-color: rgba(130, 102, 78, 0.25);
+  color: #2c2420;
+}

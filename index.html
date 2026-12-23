@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="tr">
+<html lang="en">
   <head>
     <meta charset="UTF-8" />
     <meta
@@ -68,7 +68,7 @@
         <section id="screen-start" class="overlay">
           <div class="start-top-bar">
             <div class="pill-stat">
-              <span class="pill-label">EN İYİ</span>
+              <span class="pill-label" data-i18n="best">BEST</span>
               <span id="start-best" class="pill-value">0</span>
             </div>
             <div class="pill-stat gem-pill">
@@ -78,7 +78,7 @@
           </div>
 
           <div class="hero-block">
-            <div class="hero-kicker">SEVİYE <span id="start-level">1</span></div>
+            <div class="hero-kicker"><span data-i18n="level">LEVEL</span> <span id="start-level">1</span></div>
             <h1 class="hero-title">
               <span>HELIX</span>
               <span class="accent">PULSE</span>
@@ -87,21 +87,21 @@
 
           <div class="start-bottom-block">
             <button id="btn-play" class="btn-primary btn-play" type="button">
-              <span>OYNA</span>
+              <span data-i18n="play">PLAY</span>
             </button>
             <div class="start-secondary-row">
               <button id="btn-open-shop" class="btn-glass" type="button">
                 <span class="btn-emoji" aria-hidden="true">✦</span>
-                <span>MAĞAZA</span>
+                <span data-i18n="shop">SHOP</span>
               </button>
               <button id="btn-open-settings" class="btn-glass" type="button">
                 <span class="btn-emoji" aria-hidden="true">⚙</span>
-                <span>AYARLAR</span>
+                <span data-i18n="settings">SETTINGS</span>
               </button>
             </div>
             <div class="swipe-hint">
               <span class="swipe-arrow">‹</span>
-              <span class="swipe-text">Sürükle &amp; Döndür</span>
+              <span class="swipe-text" data-i18n="swipeHint">Drag &amp; Rotate</span>
               <span class="swipe-arrow">›</span>
             </div>
           </div>
@@ -110,12 +110,12 @@
         <!-- Pause Overlay -->
         <section id="screen-pause" class="overlay modal-backdrop hidden">
           <div class="card">
-            <h2 class="card-title">DURAKLATILDI</h2>
-            <p class="card-sub">Kaldığın yerden devam edebilirsin.</p>
+            <h2 class="card-title" data-i18n="paused">PAUSED</h2>
+            <p class="card-sub" data-i18n="pausedSub">Resume right where you left off.</p>
             <div class="card-actions">
-              <button id="btn-resume" class="btn-primary" type="button">DEVAM ET</button>
-              <button id="btn-pause-restart" class="btn-glass" type="button">YENİDEN BAŞLA</button>
-              <button id="btn-pause-menu" class="btn-ghost" type="button">ANA MENÜ</button>
+              <button id="btn-resume" class="btn-primary" type="button" data-i18n="resume">RESUME</button>
+              <button id="btn-pause-restart" class="btn-glass" type="button" data-i18n="restart">RESTART</button>
+              <button id="btn-pause-menu" class="btn-ghost" type="button" data-i18n="mainMenu">MAIN MENU</button>
             </div>
           </div>
         </section>
@@ -123,23 +123,23 @@
         <!-- Game Over Overlay -->
         <section id="screen-gameover" class="overlay modal-backdrop hidden">
           <div class="card">
-            <div id="gameover-record" class="record-badge hidden">YENİ REKOR!</div>
-            <h2 class="card-title">OYUN BİTTİ</h2>
+            <div id="gameover-record" class="record-badge hidden" data-i18n="newRecord">NEW RECORD!</div>
+            <h2 class="card-title" data-i18n="gameOver">GAME OVER</h2>
             <div class="stat-grid">
               <div class="stat-box">
-                <span class="stat-label">SKOR</span>
+                <span class="stat-label" data-i18n="score">SCORE</span>
                 <span id="gameover-score" class="stat-val">0</span>
               </div>
               <div class="stat-box">
-                <span class="stat-label">TAMAMLANAN</span>
+                <span class="stat-label" data-i18n="completed">COMPLETED</span>
                 <span id="gameover-pct" class="stat-val">%0</span>
               </div>
             </div>
-            <div class="card-sub small">Seviye <span id="gameover-level">1</span> · En iyi: <span id="gameover-best">0</span></div>
+            <div class="card-sub small"><span data-i18n="level">LEVEL</span> <span id="gameover-level">1</span> · <span data-i18n="bestShort">Best</span>: <span id="gameover-best">0</span></div>
             <div class="card-actions">
-              <button id="btn-retry" class="btn-primary" type="button">TEKRAR OYNA</button>
-              <button id="btn-gameover-shop" class="btn-glass" type="button">MAĞAZA</button>
-              <button id="btn-gameover-menu" class="btn-ghost" type="button">ANA MENÜ</button>
+              <button id="btn-retry" class="btn-primary" type="button" data-i18n="retry">PLAY AGAIN</button>
+              <button id="btn-gameover-shop" class="btn-glass" type="button" data-i18n="shop">SHOP</button>
+              <button id="btn-gameover-menu" class="btn-ghost" type="button" data-i18n="mainMenu">MAIN MENU</button>
             </div>
           </div>
         </section>
@@ -148,20 +148,20 @@
         <section id="screen-levelclear" class="overlay modal-backdrop hidden">
           <div class="card card-win">
             <div class="win-crown">★</div>
-            <h2 class="card-title">SEVİYE TAMAMLANDI!</h2>
+            <h2 class="card-title" data-i18n="levelClear">LEVEL CLEAR!</h2>
             <div class="stat-grid">
               <div class="stat-box">
-                <span class="stat-label">SKOR</span>
+                <span class="stat-label" data-i18n="score">SCORE</span>
                 <span id="clear-score" class="stat-val">0</span>
               </div>
               <div class="stat-box highlight">
-                <span class="stat-label">BONUS ELMAS</span>
+                <span class="stat-label" data-i18n="bonusGems">BONUS GEMS</span>
                 <span id="clear-bonus" class="stat-val">+25 ◆</span>
               </div>
             </div>
             <div class="card-actions">
-              <button id="btn-next-level" class="btn-primary" type="button">SONRAKİ SEVİYE</button>
-              <button id="btn-clear-menu" class="btn-ghost" type="button">ANA MENÜ</button>
+              <button id="btn-next-level" class="btn-primary" type="button" data-i18n="nextLevel">NEXT LEVEL</button>
+              <button id="btn-clear-menu" class="btn-ghost" type="button" data-i18n="mainMenu">MAIN MENU</button>
             </div>
           </div>
         </section>
@@ -170,7 +170,7 @@
         <section id="modal-shop" class="overlay modal-backdrop hidden">
           <div class="card card-tall">
             <div class="modal-header">
-              <h2 class="card-title">MAĞAZA</h2>
+              <h2 class="card-title" data-i18n="shop">SHOP</h2>
               <div class="pill-stat gem-pill compact">
                 <span class="gem-icon" aria-hidden="true">◆</span>
                 <span id="shop-gems" class="pill-value">0</span>
@@ -178,14 +178,14 @@
             </div>
 
             <div class="tabs">
-              <button id="tab-themes" class="tab-btn active" type="button">TEMALAR</button>
-              <button id="tab-balls" class="tab-btn" type="button">TOPLAR</button>
+              <button id="tab-themes" class="tab-btn active" type="button" data-i18n="themes">THEMES</button>
+              <button id="tab-balls" class="tab-btn" type="button" data-i18n="balls">BALLS</button>
             </div>
 
             <div id="shop-list" class="shop-list"></div>
 
             <div class="card-actions compact">
-              <button id="btn-close-shop" class="btn-glass" type="button">KAPAT</button>
+              <button id="btn-close-shop" class="btn-glass" type="button" data-i18n="close">CLOSE</button>
             </div>
           </div>
         </section>
@@ -194,14 +194,14 @@
         <section id="modal-settings" class="overlay modal-backdrop hidden">
           <div class="card card-tall">
             <div class="modal-header">
-              <h2 class="card-title">AYARLAR</h2>
+              <h2 class="card-title" data-i18n="settings">SETTINGS</h2>
             </div>
 
             <div class="settings-list">
               <div class="setting-row">
                 <div>
-                  <div class="setting-title">Ses Efektleri</div>
-                  <div class="setting-desc">Oyun içi çarpma ve geçiş sesleri</div>
+                  <div class="setting-title" data-i18n="soundEffects">Sound Effects</div>
+                  <div class="setting-desc" data-i18n="soundDesc">Bounce, pass and smash sounds</div>
                 </div>
                 <button id="toggle-sound" class="toggle active" type="button" aria-pressed="true">
                   <span class="toggle-knob"></span>
@@ -210,30 +210,37 @@
 
               <div class="setting-row">
                 <div>
-                  <div class="setting-title">Titreşim (Haptics)</div>
-                  <div class="setting-desc">Dokunsal geri bildirim</div>
+                  <div class="setting-title" data-i18n="haptics">Haptics</div>
+                  <div class="setting-desc" data-i18n="hapticsDesc">Tactile vibration feedback</div>
                 </div>
                 <button id="toggle-haptics" class="toggle active" type="button" aria-pressed="true">
                   <span class="toggle-knob"></span>
                 </button>
               </div>
 
+              <div class="setting-row">
+                <div>
+                  <div class="setting-title" data-i18n="language">Language</div>
+                  <div class="setting-desc" data-i18n="languageDesc">Auto-detected from device</div>
+                </div>
+                <select id="select-language" class="lang-select" aria-label="Language"></select>
+              </div>
+
               <div class="privacy-box">
-                <div class="setting-title">Gizlilik Politikası</div>
-                <p>
-                  Helix Pulse tamamen çevrimdışı çalışır. Hiçbir kişisel veri, konum veya cihaz bilgisi
-                  toplanmaz ve üçüncü taraflarla paylaşılmaz. Skorlar, elmaslar ve açılan temalar yalnızca
-                  cihazınızda saklanır.
+                <div class="setting-title" data-i18n="privacyTitle">Privacy Policy</div>
+                <p data-i18n="privacyBody">
+                  Helix Pulse 3D works completely offline. No personal data, location, or device identifiers
+                  are collected or shared. Scores, gems, and unlocked themes are stored only on your device.
                 </p>
               </div>
 
-              <button id="btn-reset-progress" class="btn-danger" type="button">
-                İlerlemeyi Sıfırla
+              <button id="btn-reset-progress" class="btn-danger" type="button" data-i18n="resetProgress">
+                Reset Progress
               </button>
             </div>
 
             <div class="card-actions compact">
-              <button id="btn-close-settings" class="btn-glass" type="button">KAPAT</button>
+              <button id="btn-close-settings" class="btn-glass" type="button" data-i18n="close">CLOSE</button>
             </div>
           </div>
         </section>
