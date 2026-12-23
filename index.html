@@ -1,0 +1,245 @@
+<!doctype html>
+<html lang="tr">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"
+    />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <meta name="apple-mobile-web-app-title" content="Helix Pulse" />
+    <meta name="theme-color" content="#f5ede0" />
+    <meta name="format-detection" content="telephone=no" />
+    <link rel="icon" type="image/svg+xml" href="./icon.svg" />
+    <link rel="apple-touch-icon" href="./icon.svg" />
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <title>Helix Pulse 3D</title>
+  </head>
+  <body>
+    <div id="app-shell">
+      <div id="game-stage">
+        <canvas id="game-canvas" aria-label="Helix Pulse 3D Oyun Alanı"></canvas>
+
+        <!-- HUD -->
+        <header id="hud" class="hud hidden">
+          <div class="hud-top-row">
+            <div class="hud-score-wrap">
+              <div id="hud-score" class="hud-score">0</div>
+              <div class="hud-gems">
+                <span class="gem-icon" aria-hidden="true">◆</span>
+                <span id="hud-gem-count">0</span>
+              </div>
+            </div>
+
+            <div class="hud-actions">
+              <button id="btn-mute" class="icon-btn" type="button" aria-label="Sesi Aç/Kapat">
+                <svg viewBox="0 0 24 24" class="icon-svg" id="icon-sound-on">
+                  <path d="M11 5 6 9H2v6h4l5 4V5Z" fill="currentColor"/>
+                  <path d="M15.54 8.46a5 5 0 0 1 0 7.07M19.07 4.93a10 10 0 0 1 0 14.14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+                </svg>
+                <svg viewBox="0 0 24 24" class="icon-svg hidden" id="icon-sound-off">
+                  <path d="M11 5 6 9H2v6h4l5 4V5Z" fill="currentColor"/>
+                  <path d="m22 9-6 6M16 9l6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+                </svg>
+              </button>
+              <button id="btn-pause" class="icon-btn" type="button" aria-label="Duraklat">
+                <svg viewBox="0 0 24 24" class="icon-svg">
+                  <rect x="6" y="4" width="4.5" height="16" rx="1.5" fill="currentColor"/>
+                  <rect x="13.5" y="4" width="4.5" height="16" rx="1.5" fill="currentColor"/>
+                </svg>
+              </button>
+            </div>
+          </div>
+
+          <div class="hud-progress-row">
+            <span id="hud-level-curr" class="level-badge">1</span>
+            <div class="progress-track">
+              <div id="hud-progress-fill" class="progress-fill"></div>
+            </div>
+            <span id="hud-level-next" class="level-badge next">2</span>
+          </div>
+        </header>
+
+        <!-- Combo / Fever Toast -->
+        <div id="combo-toast" class="combo-toast hidden" aria-live="polite"></div>
+
+        <!-- Start Screen -->
+        <section id="screen-start" class="overlay">
+          <div class="start-top-bar">
+            <div class="pill-stat">
+              <span class="pill-label">EN İYİ</span>
+              <span id="start-best" class="pill-value">0</span>
+            </div>
+            <div class="pill-stat gem-pill">
+              <span class="gem-icon" aria-hidden="true">◆</span>
+              <span id="start-gems" class="pill-value">0</span>
+            </div>
+          </div>
+
+          <div class="hero-block">
+            <div class="hero-kicker">SEVİYE <span id="start-level">1</span></div>
+            <h1 class="hero-title">
+              <span>HELIX</span>
+              <span class="accent">PULSE</span>
+            </h1>
+          </div>
+
+          <div class="start-bottom-block">
+            <button id="btn-play" class="btn-primary btn-play" type="button">
+              <span>OYNA</span>
+            </button>
+            <div class="start-secondary-row">
+              <button id="btn-open-shop" class="btn-glass" type="button">
+                <span class="btn-emoji" aria-hidden="true">✦</span>
+                <span>MAĞAZA</span>
+              </button>
+              <button id="btn-open-settings" class="btn-glass" type="button">
+                <span class="btn-emoji" aria-hidden="true">⚙</span>
+                <span>AYARLAR</span>
+              </button>
+            </div>
+            <div class="swipe-hint">
+              <span class="swipe-arrow">‹</span>
+              <span class="swipe-text">Sürükle &amp; Döndür</span>
+              <span class="swipe-arrow">›</span>
+            </div>
+          </div>
+        </section>
+
+        <!-- Pause Overlay -->
+        <section id="screen-pause" class="overlay modal-backdrop hidden">
+          <div class="card">
+            <h2 class="card-title">DURAKLATILDI</h2>
+            <p class="card-sub">Kaldığın yerden devam edebilirsin.</p>
+            <div class="card-actions">
+              <button id="btn-resume" class="btn-primary" type="button">DEVAM ET</button>
+              <button id="btn-pause-restart" class="btn-glass" type="button">YENİDEN BAŞLA</button>
+              <button id="btn-pause-menu" class="btn-ghost" type="button">ANA MENÜ</button>
+            </div>
+          </div>
+        </section>
+
+        <!-- Game Over Overlay -->
+        <section id="screen-gameover" class="overlay modal-backdrop hidden">
+          <div class="card">
+            <div id="gameover-record" class="record-badge hidden">YENİ REKOR!</div>
+            <h2 class="card-title">OYUN BİTTİ</h2>
+            <div class="stat-grid">
+              <div class="stat-box">
+                <span class="stat-label">SKOR</span>
+                <span id="gameover-score" class="stat-val">0</span>
+              </div>
+              <div class="stat-box">
+                <span class="stat-label">TAMAMLANAN</span>
+                <span id="gameover-pct" class="stat-val">%0</span>
+              </div>
+            </div>
+            <div class="card-sub small">Seviye <span id="gameover-level">1</span> · En iyi: <span id="gameover-best">0</span></div>
+            <div class="card-actions">
+              <button id="btn-retry" class="btn-primary" type="button">TEKRAR OYNA</button>
+              <button id="btn-gameover-shop" class="btn-glass" type="button">MAĞAZA</button>
+              <button id="btn-gameover-menu" class="btn-ghost" type="button">ANA MENÜ</button>
+            </div>
+          </div>
+        </section>
+
+        <!-- Level Clear Overlay -->
+        <section id="screen-levelclear" class="overlay modal-backdrop hidden">
+          <div class="card card-win">
+            <div class="win-crown">★</div>
+            <h2 class="card-title">SEVİYE TAMAMLANDI!</h2>
+            <div class="stat-grid">
+              <div class="stat-box">
+                <span class="stat-label">SKOR</span>
+                <span id="clear-score" class="stat-val">0</span>
+              </div>
+              <div class="stat-box highlight">
+                <span class="stat-label">BONUS ELMAS</span>
+                <span id="clear-bonus" class="stat-val">+25 ◆</span>
+              </div>
+            </div>
+            <div class="card-actions">
+              <button id="btn-next-level" class="btn-primary" type="button">SONRAKİ SEVİYE</button>
+              <button id="btn-clear-menu" class="btn-ghost" type="button">ANA MENÜ</button>
+            </div>
+          </div>
+        </section>
+
+        <!-- Shop Modal -->
+        <section id="modal-shop" class="overlay modal-backdrop hidden">
+          <div class="card card-tall">
+            <div class="modal-header">
+              <h2 class="card-title">MAĞAZA</h2>
+              <div class="pill-stat gem-pill compact">
+                <span class="gem-icon" aria-hidden="true">◆</span>
+                <span id="shop-gems" class="pill-value">0</span>
+              </div>
+            </div>
+
+            <div class="tabs">
+              <button id="tab-themes" class="tab-btn active" type="button">TEMALAR</button>
+              <button id="tab-balls" class="tab-btn" type="button">TOPLAR</button>
+            </div>
+
+            <div id="shop-list" class="shop-list"></div>
+
+            <div class="card-actions compact">
+              <button id="btn-close-shop" class="btn-glass" type="button">KAPAT</button>
+            </div>
+          </div>
+        </section>
+
+        <!-- Settings Modal -->
+        <section id="modal-settings" class="overlay modal-backdrop hidden">
+          <div class="card card-tall">
+            <div class="modal-header">
+              <h2 class="card-title">AYARLAR</h2>
+            </div>
+
+            <div class="settings-list">
+              <div class="setting-row">
+                <div>
+                  <div class="setting-title">Ses Efektleri</div>
+                  <div class="setting-desc">Oyun içi çarpma ve geçiş sesleri</div>
+                </div>
+                <button id="toggle-sound" class="toggle active" type="button" aria-pressed="true">
+                  <span class="toggle-knob"></span>
+                </button>
+              </div>
+
+              <div class="setting-row">
+                <div>
+                  <div class="setting-title">Titreşim (Haptics)</div>
+                  <div class="setting-desc">Dokunsal geri bildirim</div>
+                </div>
+                <button id="toggle-haptics" class="toggle active" type="button" aria-pressed="true">
+                  <span class="toggle-knob"></span>
+                </button>
+              </div>
+
+              <div class="privacy-box">
+                <div class="setting-title">Gizlilik Politikası</div>
+                <p>
+                  Helix Pulse tamamen çevrimdışı çalışır. Hiçbir kişisel veri, konum veya cihaz bilgisi
+                  toplanmaz ve üçüncü taraflarla paylaşılmaz. Skorlar, elmaslar ve açılan temalar yalnızca
+                  cihazınızda saklanır.
+                </p>
+              </div>
+
+              <button id="btn-reset-progress" class="btn-danger" type="button">
+                İlerlemeyi Sıfırla
+              </button>
+            </div>
+
+            <div class="card-actions compact">
+              <button id="btn-close-settings" class="btn-glass" type="button">KAPAT</button>
+            </div>
+          </div>
+        </section>
+      </div>
+    </div>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
