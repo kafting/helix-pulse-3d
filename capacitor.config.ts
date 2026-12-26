@@ -10,7 +10,6 @@ const config: CapacitorConfig = {
     preferredContentMode: 'mobile',
     allowsLinkPreview: false,
     scrollEnabled: false,
-    limitsNavigationsToAppBoundDomains: true,
   },
   plugins: {
     StatusBar: {
