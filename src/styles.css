@@ -802,7 +802,7 @@ body.theme-light #screen-start {
 }
 
 body.theme-light .hero-block {
-  margin-top: -20vh;
+  margin-top: -26vh;
 }
 
 body.theme-light .hero-kicker {
@@ -862,6 +862,7 @@ body.theme-light .level-badge.next {
 
 body.theme-light .progress-track {
   background: rgba(64, 52, 44, 0.14);
+  border: 1px solid rgba(130, 102, 78, 0.18);
 }
 
 body.theme-light .progress-fill {
@@ -906,7 +907,14 @@ body.theme-light .btn-danger {
 }
 
 body.theme-light .swipe-hint {
-  color: rgba(64, 52, 44, 0.72);
+  color: rgba(64, 52, 44, 0.78);
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: rgba(255, 252, 246, 0.8);
+  border: 1px solid rgba(130, 102, 78, 0.18);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  box-shadow: 0 4px 14px rgba(92, 68, 46, 0.08);
 }
 
 body.theme-light .swipe-arrow {
