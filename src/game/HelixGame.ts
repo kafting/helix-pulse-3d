@@ -1,6 +1,14 @@
 import * as THREE from 'three';
+import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { SoundEngine } from './audio';
 import { HapticsEngine } from './haptics';
+import {
+  createCeramicMaps,
+  createContactShadowTexture,
+  createPillarMaps,
+  createSparkleTexture,
+  createSplashTexture,
+} from './textures';
 import { getBallSkinById, getThemeById } from './themes';
 import type {
   BallSkin,
@@ -88,7 +96,9 @@ export class HelixGame {
   private fog: THREE.Fog;
   private hemiLight: THREE.HemisphereLight;
   private dirLight: THREE.DirectionalLight;
+  private dirLightTarget: THREE.Object3D;
   private rimLight: THREE.DirectionalLight;
+  private envRenderTarget: THREE.WebGLRenderTarget;
 
   private towerGroup: THREE.Group;
   private pillarMesh: THREE.Mesh;
@@ -96,6 +106,9 @@ export class HelixGame {
   private ballGroup: THREE.Group;
   private ballMesh: THREE.Mesh;
   private ballLight: THREE.PointLight;
+  private contactShadowMesh: THREE.Mesh;
+  private dustPoints: THREE.Points;
+  private dustMat: THREE.PointsMaterial;
   private fxGroup: THREE.Group;
   private splashGroup: THREE.Group;
 
@@ -104,18 +117,20 @@ export class HelixGame {
   private edgeGeo: THREE.BufferGeometry;
   private gemGeo: THREE.BufferGeometry;
   private splashGeo: THREE.BufferGeometry;
+  private dropletGeo: THREE.BufferGeometry;
   private confettiGeo: THREE.BufferGeometry;
   private trailGeo: THREE.BufferGeometry;
 
-  private safeMat: THREE.MeshStandardMaterial;
+  private safeMat: THREE.MeshPhysicalMaterial;
   private safeEdgeMat: THREE.MeshStandardMaterial;
-  private hazardMat: THREE.MeshStandardMaterial;
+  private hazardMat: THREE.MeshPhysicalMaterial;
   private pillarMat: THREE.MeshStandardMaterial;
-  private finishMat: THREE.MeshStandardMaterial;
+  private finishMat: THREE.MeshPhysicalMaterial;
   private finishAccentMat: THREE.MeshStandardMaterial;
-  private gemMat: THREE.MeshStandardMaterial;
-  private ballMat: THREE.MeshStandardMaterial;
+  private gemMat: THREE.MeshPhysicalMaterial;
+  private ballMat: THREE.MeshPhysicalMaterial;
   private splashMat: THREE.MeshBasicMaterial;
+  private contactShadowMat: THREE.MeshBasicMaterial;
 
   // State
   private state: GameState = 'menu';
@@ -185,106 +200,156 @@ export class HelixGame {
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.12;
+    this.renderer.toneMappingExposure = 1.04;
 
-    // Scene
+    // Scene + Studio IBL environment reflections
     this.scene = new THREE.Scene();
-    this.fog = new THREE.Fog(this.theme.fogColor, 18, 44);
+    this.fog = new THREE.Fog(this.theme.fogColor, 17, 42);
     this.scene.fog = this.fog;
 
+    const pmrem = new THREE.PMREMGenerator(this.renderer);
+    this.envRenderTarget = pmrem.fromScene(new RoomEnvironment(), 0.04);
+    this.scene.environment = this.envRenderTarget.texture;
+    this.scene.environmentIntensity = 0.72;
+    pmrem.dispose();
+
     // Camera
-    this.camera = new THREE.PerspectiveCamera(46, 9 / 16, 0.1, 80);
+    this.camera = new THREE.PerspectiveCamera(45, 9 / 16, 0.1, 80);
     this.camera.position.set(0, 4.6, 10.6);
     this.camera.lookAt(0, -1.6, 0);
 
-    // Lighting
-    this.hemiLight = new THREE.HemisphereLight(0xffffff, 0x1a1e3c, 1.05);
+    // Lighting with camera-tracking directional shadow frustum
+    this.hemiLight = new THREE.HemisphereLight(0xfffdf8, 0xcfb99e, 1.35);
     this.scene.add(this.hemiLight);
 
-    this.dirLight = new THREE.DirectionalLight(0xffffff, 1.35);
-    this.dirLight.position.set(5.5, 12, 8.5);
+    this.dirLight = new THREE.DirectionalLight(0xfff8ef, 1.35);
+    this.dirLight.position.set(5.5, 13.5, 8.5);
     this.dirLight.castShadow = true;
-    this.dirLight.shadow.mapSize.set(1024, 1024);
-    this.dirLight.shadow.camera.near = 1;
-    this.dirLight.shadow.camera.far = 36;
-    const d = 6;
+    const isDesktop = typeof window !== 'undefined' && window.innerWidth >= 520;
+    const shadowSize = isDesktop ? 2048 : 1024;
+    this.dirLight.shadow.mapSize.set(shadowSize, shadowSize);
+    this.dirLight.shadow.camera.near = 2;
+    this.dirLight.shadow.camera.far = 34;
+    const d = 6.2;
     this.dirLight.shadow.camera.left = -d;
     this.dirLight.shadow.camera.right = d;
     this.dirLight.shadow.camera.top = d;
     this.dirLight.shadow.camera.bottom = -d;
-    this.dirLight.shadow.bias = -0.001;
+    this.dirLight.shadow.bias = -0.0007;
+    this.dirLight.shadow.normalBias = 0.025;
+    this.dirLight.shadow.radius = 3.5;
+    this.dirLightTarget = new THREE.Object3D();
+    this.scene.add(this.dirLightTarget);
+    this.dirLight.target = this.dirLightTarget;
     this.scene.add(this.dirLight);
 
-    this.rimLight = new THREE.DirectionalLight(this.theme.safeEdgeColor, 0.65);
-    this.rimLight.position.set(-6, 4, -6);
+    this.rimLight = new THREE.DirectionalLight(0xffe6c7, 0.75);
+    this.rimLight.position.set(-6, 5, -6);
     this.scene.add(this.rimLight);
 
-    // Shared geometries
-    this.wedgeGeo = this.createWedgeGeometry(RING_INNER_RADIUS, RING_OUTER_RADIUS, SEGMENT_ARC - 0.025, RING_THICKNESS);
-    this.edgeGeo = this.createEdgeStripGeometry(RING_OUTER_RADIUS - 0.12, RING_OUTER_RADIUS + 0.015, SEGMENT_ARC - 0.025, 0.09);
-    this.gemGeo = new THREE.OctahedronGeometry(0.28, 0);
-    this.splashGeo = new THREE.CircleGeometry(0.42, 16);
-    this.splashGeo.rotateX(-Math.PI / 2);
-    this.confettiGeo = new THREE.BoxGeometry(0.16, 0.24, 0.06);
-    this.trailGeo = new THREE.SphereGeometry(BALL_RADIUS * 0.56, 10, 10);
+    // Procedural PBR textures
+    const ceramicMaps = createCeramicMaps();
+    const pillarMaps = createPillarMaps();
+    const splashTexture = createSplashTexture();
+    const contactShadowTexture = createContactShadowTexture();
+    const sparkleTexture = createSparkleTexture();
 
-    // Materials
-    this.safeMat = new THREE.MeshStandardMaterial({
+    // Shared geometries (smooth curves & sculpted bevels)
+    this.wedgeGeo = this.createWedgeGeometry(RING_INNER_RADIUS, RING_OUTER_RADIUS, SEGMENT_ARC - 0.022, RING_THICKNESS);
+    this.edgeGeo = this.createEdgeStripGeometry(RING_OUTER_RADIUS - 0.11, RING_OUTER_RADIUS + 0.012, SEGMENT_ARC - 0.022, 0.075);
+    this.gemGeo = new THREE.OctahedronGeometry(0.28, 0);
+    this.splashGeo = new THREE.PlaneGeometry(1.12, 1.12);
+    this.splashGeo.rotateX(-Math.PI / 2);
+    this.dropletGeo = new THREE.SphereGeometry(0.068, 8, 8);
+    this.confettiGeo = new THREE.BoxGeometry(0.16, 0.24, 0.06);
+    this.trailGeo = new THREE.SphereGeometry(BALL_RADIUS * 0.52, 12, 12);
+
+    // Tactile physical materials
+    this.safeMat = new THREE.MeshPhysicalMaterial({
       color: this.theme.safeColor,
-      roughness: 0.38,
-      metalness: 0.22,
+      bumpMap: ceramicMaps.bumpMap,
+      bumpScale: 0.016,
+      roughnessMap: ceramicMaps.roughnessMap,
+      roughness: 0.62,
+      metalness: 0.04,
+      clearcoat: 0.18,
+      clearcoatRoughness: 0.45,
+      envMapIntensity: 0.85,
     });
     this.safeEdgeMat = new THREE.MeshStandardMaterial({
       color: this.theme.safeEdgeColor,
       emissive: this.theme.safeEdgeColor,
-      emissiveIntensity: 0.55,
-      roughness: 0.25,
-      metalness: 0.3,
+      emissiveIntensity: 0.12,
+      roughness: 0.36,
+      metalness: 0.22,
     });
-    this.hazardMat = new THREE.MeshStandardMaterial({
-      color: this.theme.hazardColor,
+    this.hazardMat = new THREE.MeshPhysicalMaterial({
+      color: 0xd9483b,
       emissive: this.theme.hazardEmissive,
-      emissiveIntensity: 0.6,
-      roughness: 0.28,
-      metalness: 0.25,
+      emissiveIntensity: 0.12,
+      bumpMap: ceramicMaps.bumpMap,
+      bumpScale: 0.014,
+      roughness: 0.34,
+      metalness: 0.08,
+      clearcoat: 0.45,
+      clearcoatRoughness: 0.28,
+      envMapIntensity: 0.95,
     });
     this.pillarMat = new THREE.MeshStandardMaterial({
       color: this.theme.pillarColor,
+      map: pillarMaps.map,
+      bumpMap: pillarMaps.bumpMap,
+      bumpScale: 0.028,
       emissive: this.theme.pillarEmissive,
-      emissiveIntensity: 0.25,
-      roughness: 0.45,
-      metalness: 0.2,
+      emissiveIntensity: 0.04,
+      roughness: 0.68,
+      metalness: 0.04,
     });
-    this.finishMat = new THREE.MeshStandardMaterial({
+    this.finishMat = new THREE.MeshPhysicalMaterial({
       color: this.theme.finishColor,
       emissive: this.theme.finishColor,
-      emissiveIntensity: 0.35,
-      roughness: 0.3,
-      metalness: 0.4,
+      emissiveIntensity: 0.12,
+      roughness: 0.38,
+      metalness: 0.22,
+      clearcoat: 0.35,
+      clearcoatRoughness: 0.3,
     });
     this.finishAccentMat = new THREE.MeshStandardMaterial({
-      color: 0xffffff,
+      color: 0xfffaf2,
       roughness: 0.25,
-      metalness: 0.15,
+      metalness: 0.12,
     });
-    this.gemMat = new THREE.MeshStandardMaterial({
+    this.gemMat = new THREE.MeshPhysicalMaterial({
       color: this.theme.gemColor,
       emissive: this.theme.gemColor,
-      emissiveIntensity: 0.55,
-      roughness: 0.15,
-      metalness: 0.6,
+      emissiveIntensity: 0.22,
+      metalness: 0.25,
+      roughness: 0.08,
+      clearcoat: 1.0,
+      clearcoatRoughness: 0.05,
+      envMapIntensity: 1.6,
     });
-    this.ballMat = new THREE.MeshStandardMaterial({
+    this.ballMat = new THREE.MeshPhysicalMaterial({
       color: this.ballSkin.color,
       emissive: this.ballSkin.emissive,
-      emissiveIntensity: this.ballSkin.emissiveIntensity,
+      emissiveIntensity: 0.06,
       metalness: this.ballSkin.metalness,
-      roughness: this.ballSkin.roughness,
+      roughness: 0.18,
+      clearcoat: 1.0,
+      clearcoatRoughness: 0.08,
+      envMapIntensity: 1.35,
     });
     this.splashMat = new THREE.MeshBasicMaterial({
       color: this.ballSkin.splashColor,
+      map: splashTexture,
       transparent: true,
-      opacity: 0.72,
+      opacity: 0.82,
+      depthWrite: false,
+    });
+    this.contactShadowMat = new THREE.MeshBasicMaterial({
+      map: contactShadowTexture,
+      transparent: true,
+      opacity: 0.58,
       depthWrite: false,
     });
 
@@ -293,10 +358,11 @@ export class HelixGame {
     this.scene.add(this.towerGroup);
 
     this.pillarMesh = new THREE.Mesh(
-      new THREE.CylinderGeometry(PILLAR_RADIUS, PILLAR_RADIUS, 1, 28),
+      new THREE.CylinderGeometry(PILLAR_RADIUS, PILLAR_RADIUS, 1, 48),
       this.pillarMat,
     );
     this.pillarMesh.receiveShadow = true;
+    this.pillarMesh.castShadow = true;
     this.towerGroup.add(this.pillarMesh);
 
     this.finishGroup = new THREE.Group();
@@ -309,14 +375,44 @@ export class HelixGame {
     this.fxGroup = new THREE.Group();
     this.scene.add(this.fxGroup);
 
+    // Subtle floating ambient dust motes around the tower
+    const dustCount = 28;
+    const dustPositions = new Float32Array(dustCount * 3);
+    for (let i = 0; i < dustCount; i++) {
+      const ang = (i / dustCount) * TWO_PI * 3.1;
+      const rad = 2.9 + (i % 5) * 0.55;
+      dustPositions[i * 3] = Math.cos(ang) * rad;
+      dustPositions[i * 3 + 1] = -i * 1.4 + 4;
+      dustPositions[i * 3 + 2] = Math.sin(ang) * rad;
+    }
+    const dustGeo = new THREE.BufferGeometry();
+    dustGeo.setAttribute('position', new THREE.BufferAttribute(dustPositions, 3));
+    this.dustMat = new THREE.PointsMaterial({
+      color: 0xffe8c2,
+      map: sparkleTexture,
+      size: 0.24,
+      transparent: true,
+      opacity: 0.55,
+      depthWrite: false,
+    });
+    this.dustPoints = new THREE.Points(dustGeo, this.dustMat);
+    this.scene.add(this.dustPoints);
+
+    // Soft grounding contact shadow directly beneath the ball
+    this.contactShadowMesh = new THREE.Mesh(new THREE.PlaneGeometry(0.95, 0.95), this.contactShadowMat);
+    this.contactShadowMesh.rotation.x = -Math.PI / 2;
+    this.contactShadowMesh.position.set(0, 0.045, BALL_ORBIT_Z);
+    this.contactShadowMesh.visible = false;
+    this.scene.add(this.contactShadowMesh);
+
     // Ball
     this.ballGroup = new THREE.Group();
-    this.ballMesh = new THREE.Mesh(new THREE.SphereGeometry(BALL_RADIUS, 28, 28), this.ballMat);
+    this.ballMesh = new THREE.Mesh(new THREE.SphereGeometry(BALL_RADIUS, 36, 36), this.ballMat);
     this.ballMesh.castShadow = true;
     this.ballGroup.add(this.ballMesh);
 
-    this.ballLight = new THREE.PointLight(this.ballSkin.emissive, 2.2, 6.5);
-    this.ballLight.position.set(0, 0.25, 0.45);
+    this.ballLight = new THREE.PointLight(this.ballSkin.emissive, 0.85, 5.5);
+    this.ballLight.position.set(0, 0.3, 0.48);
     this.ballGroup.add(this.ballLight);
 
     this.ballGroup.position.set(0, this.ballY, BALL_ORBIT_Z);
@@ -351,10 +447,10 @@ export class HelixGame {
     const geo = new THREE.ExtrudeGeometry(shape, {
       depth: thickness,
       bevelEnabled: true,
-      bevelThickness: 0.03,
-      bevelSize: 0.025,
-      bevelSegments: 2,
-      curveSegments: 14,
+      bevelThickness: 0.045,
+      bevelSize: 0.035,
+      bevelSegments: 4,
+      curveSegments: 24,
     });
     // Maps (x, y, z) -> (x, -z, y): top face sits at y=0, extends down to y=-thickness
     geo.rotateX(Math.PI / 2);
@@ -375,7 +471,7 @@ export class HelixGame {
     const geo = new THREE.ExtrudeGeometry(shape, {
       depth: thickness,
       bevelEnabled: false,
-      curveSegments: 14,
+      curveSegments: 24,
     });
     geo.rotateX(Math.PI / 2);
     return geo;
@@ -583,20 +679,19 @@ export class HelixGame {
   }
 
   private updateBallVisuals(): void {
+    const isLight = Boolean(this.theme.isLight);
     if (this.isFever) {
       this.ballMat.color.setHex(this.theme.feverColor);
       this.ballMat.emissive.setHex(this.theme.feverColor);
-      this.ballMat.emissiveIntensity = this.theme.isLight ? 0.65 : 1.1;
+      this.ballMat.emissiveIntensity = isLight ? 0.55 : 0.95;
       this.ballLight.color.setHex(this.theme.feverColor);
-      this.ballLight.intensity = this.theme.isLight ? 2.4 : 4.2;
+      this.ballLight.intensity = isLight ? 2.2 : 3.8;
     } else {
       this.ballMat.color.setHex(this.ballSkin.color);
       this.ballMat.emissive.setHex(this.ballSkin.emissive);
-      this.ballMat.emissiveIntensity = this.theme.isLight
-        ? Math.min(this.ballSkin.emissiveIntensity, 0.22)
-        : this.ballSkin.emissiveIntensity;
+      this.ballMat.emissiveIntensity = isLight ? 0.06 : Math.min(this.ballSkin.emissiveIntensity, 0.28);
       this.ballLight.color.setHex(this.ballSkin.emissive);
-      this.ballLight.intensity = this.theme.isLight ? 1.1 : 2.2;
+      this.ballLight.intensity = isLight ? 0.85 : 1.9;
     }
   }
 
@@ -606,22 +701,27 @@ export class HelixGame {
     document.body.classList.toggle('theme-light', isLight);
 
     this.fog.color.setHex(this.theme.fogColor);
+    this.scene.environmentIntensity = isLight ? 0.72 : 0.48;
+
     this.safeMat.color.setHex(this.theme.safeColor);
-    this.safeMat.roughness = isLight ? 0.48 : 0.38;
-    this.safeMat.metalness = isLight ? 0.06 : 0.22;
+    this.safeMat.roughness = isLight ? 0.62 : 0.42;
+    this.safeMat.metalness = isLight ? 0.04 : 0.22;
+    this.safeMat.clearcoat = isLight ? 0.18 : 0.3;
 
     this.safeEdgeMat.color.setHex(this.theme.safeEdgeColor);
     this.safeEdgeMat.emissive.setHex(this.theme.safeEdgeColor);
-    this.safeEdgeMat.emissiveIntensity = isLight ? 0.12 : 0.55;
+    this.safeEdgeMat.emissiveIntensity = isLight ? 0.1 : 0.5;
 
-    this.hazardMat.color.setHex(this.theme.hazardColor);
+    this.hazardMat.color.setHex(isLight ? 0xd9483b : this.theme.hazardColor);
     this.hazardMat.emissive.setHex(this.theme.hazardEmissive);
-    this.hazardMat.emissiveIntensity = isLight ? 0.14 : 0.6;
+    this.hazardMat.emissiveIntensity = isLight ? 0.12 : 0.55;
+    this.hazardMat.roughness = isLight ? 0.34 : 0.3;
+    this.hazardMat.clearcoat = isLight ? 0.45 : 0.35;
 
     this.pillarMat.color.setHex(this.theme.pillarColor);
     this.pillarMat.emissive.setHex(this.theme.pillarEmissive);
-    this.pillarMat.emissiveIntensity = isLight ? 0.04 : 0.25;
-    this.pillarMat.roughness = isLight ? 0.6 : 0.45;
+    this.pillarMat.emissiveIntensity = isLight ? 0.03 : 0.22;
+    this.pillarMat.roughness = isLight ? 0.68 : 0.48;
     this.pillarMat.metalness = isLight ? 0.04 : 0.2;
 
     this.finishMat.color.setHex(this.theme.finishColor);
@@ -630,16 +730,20 @@ export class HelixGame {
 
     this.gemMat.color.setHex(this.theme.gemColor);
     this.gemMat.emissive.setHex(this.theme.gemColor);
-    this.gemMat.emissiveIntensity = isLight ? 0.2 : 0.55;
+    this.gemMat.emissiveIntensity = isLight ? 0.22 : 0.55;
+
+    this.dustMat.color.setHex(isLight ? 0xffe8c2 : this.theme.safeEdgeColor);
+    this.dustMat.opacity = isLight ? 0.55 : 0.42;
 
     if (isLight) {
-      this.hemiLight.color.setHex(0xfffcf7);
-      this.hemiLight.groundColor.setHex(0xd8c7b2);
-      this.hemiLight.intensity = 1.45;
-      this.dirLight.color.setHex(0xfff7eb);
-      this.dirLight.intensity = 1.2;
-      this.rimLight.color.setHex(0xf5dfc4);
-      this.rimLight.intensity = 0.7;
+      this.hemiLight.color.setHex(0xfffdf8);
+      this.hemiLight.groundColor.setHex(0xcfb99e);
+      this.hemiLight.intensity = 1.35;
+      this.dirLight.color.setHex(0xfff8ef);
+      this.dirLight.intensity = 1.35;
+      this.rimLight.color.setHex(0xffe6c7);
+      this.rimLight.intensity = 0.75;
+      this.renderer.toneMappingExposure = 1.04;
     } else {
       this.hemiLight.color.setHex(0xffffff);
       this.hemiLight.groundColor.setHex(0x1a1e3c);
@@ -647,7 +751,8 @@ export class HelixGame {
       this.dirLight.color.setHex(0xffffff);
       this.dirLight.intensity = 1.35;
       this.rimLight.color.setHex(this.theme.safeEdgeColor);
-      this.rimLight.intensity = 0.65;
+      this.rimLight.intensity = 0.7;
+      this.renderer.toneMappingExposure = 1.12;
     }
 
     this.updateBallVisuals();
@@ -661,7 +766,9 @@ export class HelixGame {
   public applyBallSkin(skinId: string): void {
     this.ballSkin = getBallSkinById(skinId);
     this.ballMat.metalness = this.ballSkin.metalness;
-    this.ballMat.roughness = this.ballSkin.roughness;
+    this.ballMat.roughness = Math.min(this.ballSkin.roughness, 0.22);
+    this.ballMat.clearcoat = 1.0;
+    this.ballMat.clearcoatRoughness = 0.08;
     this.splashMat.color.setHex(this.ballSkin.splashColor);
     this.updateBallVisuals();
   }
@@ -732,10 +839,11 @@ export class HelixGame {
     const splash = new THREE.Mesh(this.splashGeo, this.splashMat);
     splash.position.set(
       Math.cos(localAngle) * BALL_ORBIT_Z,
-      0.036,
+      0.048,
       Math.sin(localAngle) * BALL_ORBIT_Z,
     );
-    const scale = 0.78 + Math.random() * 0.38;
+    splash.rotation.y = Math.random() * TWO_PI;
+    const scale = 0.85 + Math.random() * 0.34;
     splash.scale.set(scale, 1, scale);
     ring.group.add(splash);
 
@@ -743,6 +851,26 @@ export class HelixGame {
     if (ring.group.children.length > SLOTS_PER_RING + 6) {
       const oldest = ring.group.children.find((c) => c instanceof THREE.Mesh && c.geometry === this.splashGeo);
       if (oldest) ring.group.remove(oldest);
+    }
+
+    // Micro paint droplets popping up on bounce
+    for (let i = 0; i < 6; i++) {
+      const dropMat = new THREE.MeshBasicMaterial({
+        color: this.ballSkin.splashColor,
+      });
+      const drop = new THREE.Mesh(this.dropletGeo, dropMat);
+      drop.position.set(0, ring.y + 0.08, BALL_ORBIT_Z);
+      const ang = (i / 6) * TWO_PI + Math.random() * 0.55;
+      const spd = 1.6 + Math.random() * 1.9;
+      this.fxGroup.add(drop);
+      this.shards.push({
+        mesh: drop,
+        vel: new THREE.Vector3(Math.cos(ang) * spd, 2.8 + Math.random() * 2.1, Math.sin(ang) * spd),
+        rotVel: new THREE.Vector3(0, 0, 0),
+        life: 0,
+        maxLife: 0.38,
+        gravityScale: 0.55,
+      });
     }
   }
 
@@ -1115,6 +1243,37 @@ export class HelixGame {
     }
   }
 
+  private updateContactShadow(): void {
+    let bestRingY = -Infinity;
+    for (const ring of this.rings) {
+      if (ring.shattered || ring.y > this.ballY) continue;
+      const { type } = this.getSlotAtBall(ring);
+      if (type !== 'empty' && ring.y > bestRingY) {
+        bestRingY = ring.y;
+      }
+    }
+    if (this.finishY <= this.ballY && this.finishY > bestRingY) {
+      bestRingY = this.finishY;
+    }
+
+    if (bestRingY === -Infinity) {
+      this.contactShadowMesh.visible = false;
+      return;
+    }
+
+    const height = Math.max(0, this.ballY - BALL_RADIUS - bestRingY);
+    if (height > 2.4) {
+      this.contactShadowMesh.visible = false;
+      return;
+    }
+
+    const t = 1 - height / 2.4;
+    this.contactShadowMesh.visible = true;
+    this.contactShadowMesh.position.y = bestRingY + 0.052;
+    this.contactShadowMesh.scale.setScalar(0.58 + t * 0.52);
+    this.contactShadowMat.opacity = 0.08 + t * 0.5;
+  }
+
   private updateCamera(dt: number): void {
     let shakeX = 0;
     let shakeY = 0;
@@ -1127,6 +1286,15 @@ export class HelixGame {
     }
     this.camera.position.set(shakeX, this.cameraY + shakeY, 10.6);
     this.camera.lookAt(0, this.cameraY - 5.4, 0);
+
+    // Keep shadow frustum locked onto the active region of the tower
+    this.dirLight.position.set(5.5, this.cameraY + 9, 8.5);
+    this.dirLightTarget.position.set(0, this.cameraY - 4.5, 0);
+    this.dirLightTarget.updateMatrixWorld();
+
+    // Subtle slow drift for ambient floating dust motes
+    this.dustPoints.position.y = this.cameraY - 6 + Math.sin(this.elapsedTime * 0.45) * 0.35;
+    this.dustPoints.rotation.y = this.elapsedTime * 0.05;
   }
 
   private loop = (now: number): void => {
@@ -1146,13 +1314,16 @@ export class HelixGame {
       for (const ring of this.rings) {
         if (ring.gemMesh) ring.gemMesh.rotation.y += 2.2 * dt;
       }
+      this.updateContactShadow();
       this.updateCamera(dt);
     } else if (this.state === 'playing') {
       this.stepPhysics(dt);
       this.updateFx(dt);
+      this.updateContactShadow();
       this.updateCamera(dt);
     } else if (this.state === 'levelclear' || this.state === 'gameover') {
       this.updateFx(dt);
+      this.updateContactShadow();
       this.updateCamera(dt);
     }
 
@@ -1236,6 +1407,7 @@ export class HelixGame {
     this.canvas.removeEventListener('pointercancel', this.onPointerUp);
     window.removeEventListener('keydown', this.onKeyDown);
     window.removeEventListener('keyup', this.onKeyUp);
+    this.envRenderTarget.dispose();
     this.renderer.dispose();
   }
 }
